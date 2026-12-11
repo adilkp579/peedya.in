@@ -99,3 +99,21 @@ h3.sec{margin:18px 0 8px;font-size:15px;padding-top:14px;border-top:1px solid #e
 .colc{font-size:13px}
 
 .multi{margin:0 0 14px;padding:14px;border:1px dashed #cfcabd;border-radius:14px;background:#faf9f6}.multi label{margin:0 0 6px}.multi input[type=file]{font-weight:600}
+.pgn{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.pgn .chip{padding:9px 18px;font-size:13px;margin:0}
+
+/* All Orders: same look as the seller dashboard orders (tabs + cards with the full ship-to details) */
+.otabs{display:flex;gap:10px;margin:0 0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}.otabs::-webkit-scrollbar{display:none}
+.otabs button{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 16px;white-space:nowrap;border:1px solid #e0ddd4;border-radius:999px;background:#fff;font:inherit;font-weight:700;color:#444;cursor:pointer;transition:background .25s,color .25s,border-color .25s,transform .15s}
+.otabs button:active{transform:scale(.97)}
+.otabs button i{font-style:normal;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#efede7;font-size:12px;display:grid;place-items:center}
+.otabs button.on{background:#111;color:#fff;border-color:#111}.otabs button.on i{background:#fff;color:#111}
+.ocard{border:1px solid #e8e6e1;border-radius:14px;padding:16px;margin-bottom:12px;background:#fff}
+.ocard .oh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.ocard .ln{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #f0eee9}
+.ocard .lw{display:flex;align-items:center;gap:10px;min-width:0}.ocard .lp{width:46px;height:46px;border-radius:10px;object-fit:cover;background:#eee;flex:none}
+.ocard .stsel{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6b6b6b;margin:0}.ocard .stsel select{height:40px;border:1px solid #d9d5ca;border-radius:10px;padding:0 10px;font:inherit;font-size:14px;color:#111;background:#fff;width:auto}
+.ocard .shipto{margin-top:10px;padding:12px 14px;background:#faf9f6;border:1px solid #eeece6;border-radius:10px}
+.ocard .shipto .st{font-weight:700;font-size:13px;margin-bottom:6px}
+.ocard .shipto .sr{display:flex;gap:10px;padding:3px 0;font-size:14px}
+.ocard .shipto .sr span{flex:0 0 78px;color:#777}
+.ocard .shipto .sr b{font-weight:600;color:#111;word-break:break-word}

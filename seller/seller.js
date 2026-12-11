@@ -10,14 +10,15 @@ const fmt=n=>'₹'+Number(n||0).toLocaleString('en-IN');
 const img=(i,w)=>/^(https?:|data:|\/|\.)/.test(i||'')?i:'https://images.unsplash.com/photo-'+i+'?auto=format&fit=crop&w='+(w||300)+'&q=80';
 const toast=(t,bad)=>{const x=$('#ts');x.textContent=t;x.className='toast show'+(bad?' bad':'');clearTimeout(toast.t);toast.t=setTimeout(()=>x.classList.remove('show'),3200)};
 const dt=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const dtt=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});
 let sb=null;try{if(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY)sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{storageKey:'peedya-seller-auth',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}catch(_){}
 
 const MOB=/^[6-9]\d{9}$/;
 const STATES=['Andhra Pradesh','Assam','Bihar','Chhattisgarh','Delhi','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Odisha','Punjab','Rajasthan','Tamil Nadu','Telangana','Uttar Pradesh','Uttarakhand','West Bengal','Other state / UT'];
 const SL=['Order Placed','Packed','Shipped','Out for Delivery','Delivered'],TH=[0,2,24,72,96];
 const PRE={letters:['XS','S','M','L','XL','XXL','3XL'],numbers:['4','5','6','7','8','9','10','11','12']};
-const T={dash:'Dashboard',prod:'My Products',ord:'Orders',pay:'Payments',set:'Settings'};
-let U=null,S=null,CATS=[],MP=[],OR=[],PY=[],COST={},V='dash',AUTH={sent:false,m:''},FM=null,booting=false;
+const T={dash:'Dashboard',pg:'Pages',prod:'My Products',ord:'Orders',pay:'Payments',set:'Settings'};
+let SBN=[],SBNERR=false,SC=[],SCERR=false,U=null,S=null,CATS=[],MP=[],OR=[],PY=[],COST={},V='dash',AUTH={sent:false,m:''},FM=null,booting=false;
 
 /* ---------- sign in / create account (email + password) ---------- */
 let MODE='login',RECOVERY=false,PT=null;
@@ -103,8 +104,8 @@ if(!rej&&!sus)PT=setTimeout(boot,10000)}
 
 /* ---------- data ---------- */
 async function loadAll(){
-const R=await Promise.all([sb.from('categories').select('name').order('sort').order('id'),sb.from('products').select('*').eq('seller_id',U.id).order('id',{ascending:false}),sb.rpc('seller_orders'),sb.from('seller_payouts').select('*').order('paid_at',{ascending:false}),sb.from('product_costs').select('product_id,cost')]);
-PY=R[3]&&!R[3].error?R[3].data:[];COST={};(R[4]&&!R[4].error?R[4].data:[]).forEach(c=>{COST[c.product_id]=+c.cost});CATS=R[0].error?[]:R[0].data.map(c=>c.name);MP=R[1].error?[]:R[1].data;OR=R[2].error?[]:R[2].data;
+const R=await Promise.all([sb.from('categories').select('name').order('sort').order('id'),sb.from('products').select('*').eq('seller_id',U.id).order('id',{ascending:false}),sb.rpc('seller_orders'),sb.from('seller_payouts').select('*').order('paid_at',{ascending:false}),sb.from('product_costs').select('product_id,cost'),sb.from('seller_categories').select('*').eq('seller_id',U.id).order('sort').order('id'),sb.from('seller_banners').select('*').eq('seller_id',U.id).order('sort').order('id')]);
+PY=R[3]&&!R[3].error?R[3].data:[];COST={};(R[4]&&!R[4].error?R[4].data:[]).forEach(c=>{COST[c.product_id]=+c.cost});CATS=R[0].error?[]:R[0].data.map(c=>c.name);MP=R[1].error?[]:R[1].data;OR=R[2].error?[]:R[2].data;SCERR=!!(R[5]&&R[5].error);SC=R[5]&&!R[5].error?R[5].data:[];SBNERR=!!(R[6]&&R[6].error);SBN=R[6]&&!R[6].error?R[6].data:[];
 if(R[1].error)toast(R[1].error.message,1)}
 let PCH=null;
 async function enter(){await loadAll();$('#gate').hidden=true;$('#app').hidden=false;go(V);
@@ -129,7 +130,7 @@ const pchip=p=>`<span class="stt ${p.status}">${p.status==='approved'?'Live':p.s
 const varTxt=l=>[l.s?'Size '+e(l.s):'',l.c?e(l.c):''].filter(Boolean).join(' · ');
 function go(v,keep){V=v;$('#ttl').textContent=T[v];$$('.sb [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('#sb').classList.remove('open');
 $('#act').innerHTML=v==='prod'?'<button class="btn" data-a="padd">+ Add product</button>':'';
-$('#vw').innerHTML=({dash,prod,ord,pay,set})[v]();if(v==='set')bindSet();if(!keep)window.scrollTo(0,0)}
+if(v==='pg'&&!keep)pgInit();$('#vw').innerHTML=({dash,pg,prod,ord,pay,set})[v]();if(v==='set')bindSet();if(v==='pg')bindPg();if(!keep)window.scrollTo(0,0)}
 const lineProfit=l=>COST[l.id]==null?0:(+l.p-COST[l.id])*+l.q,orderProfit=o=>(o.lines||[]).reduce((a,l)=>a+lineProfit(l),0),costMissing=o=>(o.lines||[]).some(l=>COST[l.id]==null);
 const profitDone=()=>OR.filter(o=>o.status==='accepted'&&stat(o)===4).reduce((a,o)=>a+orderProfit(o),0),profitWay=()=>OR.filter(o=>o.status==='accepted'&&stat(o)<4).reduce((a,o)=>a+orderProfit(o),0);
 function popup(msg,focusId){const d=document.createElement('div');d.className='popup';d.innerHTML='<div class="pbox" role="alertdialog" aria-modal="true"><div class="pic">!</div><p></p><button class="btn" type="button">OK</button></div>';d.querySelector('p').textContent=msg;const close=()=>{d.remove();const el=focusId&&$('#'+focusId);if(el){el.focus();el.scrollIntoView({block:'center'})}};d.querySelector('button').onclick=close;d.addEventListener('click',ev=>{if(ev.target===d)close()});document.body.appendChild(d);d.querySelector('button').focus()}
@@ -152,17 +153,17 @@ function prod(){return `<div class="card"><div class="tw"><table class="pt"><the
 
 /* orders and payments */
 let OT='new';
-const isDone=o=>o.status==='accepted'&&stat(o)===4,ordList=()=>OT==='done'?OR.filter(isDone):OR.filter(o=>!isDone(o));
-const ordCard=o=>{const a=o.address||{};return `<div class="ocard"><div class="oh"><div><b>Order #${e(o.id)}</b><br><small class="mut">${dt(o.created_at)} · ${e(o.payment)}</small></div>${o.status==='accepted'&&o.solo?`<label class="stsel">Delivery status<select data-ss="${e(o.id)}">${SL.map((s,k)=>`<option value="${k}"${stat(o)===k?' selected':''}${k<stat(o)?' disabled':''}>${s}</option>`).join('')}<option value="-1"${stat(o)===4?' disabled':''}>Cancelled</option></select></label>`:`<span class="stt ${o.status==='accepted'?'approved':o.status==='rejected'?'rejected':'pending'}">${oState(o)}</span>`}</div>${o.status==='accepted'&&!o.solo?'<p class="mut" style="margin:0 0 8px">This order also has other items, so Peedya updates its delivery status.</p>':''}${(o.lines||[]).map(l=>`<div class="ln"><span class="lw"><img class="lp" src="${e(img(l.i||(MP.find(p=>+p.id===+l.id)||{}).image||'',120))}" alt=""><span><b>${e(l.n)}</b> × ${l.q}${varTxt(l)?`<br><small class="mut">${varTxt(l)}</small>`:''}</span></span><b>${fmt(l.p*l.q)}</b></div>`).join('')}<div class="ln"><b>Your items total</b><b>${fmt(o.amount)}</b></div>${costMissing(o)?'<div class="ln"><span class="mut">Your profit</span><span class="mut">Add purchase price to see</span></div>':'<div class="ln"><span style="color:#1d7a46">Your profit</span><b style="color:'+(orderProfit(o)<0?'#c62f45':'#1d7a46')+'">'+(orderProfit(o)<0?'−':'')+fmt(Math.abs(orderProfit(o)))+'</b></div>'}<p class="mut" style="margin-top:8px"><b style="color:#111">Ship to:</b> ${e(o.customer)} · +91 ${e(o.mobile)}<br>${e(a.a1)}${a.a2?', '+e(a.a2):''}${a.l?', '+e(a.l):''}, ${e(a.c)}, ${e(a.s)} – ${e(a.p)}</p></div>`};
-const ordListHtml=()=>{const l=ordList();return l.length?l.map(ordCard).join(''):`<div class="card"><p class="mut">${OT==='done'?'No delivered orders yet.':'No new orders right now.'}</p></div>`};
-function ord(){const nn=OR.filter(o=>o.status==='accepted'&&!isDone(o)).length,dn=OR.filter(isDone).length;return `<div class="otabs"><button type="button" data-ot="new" class="${OT==='new'?'on':''}">New orders <i>${nn}</i></button><button type="button" data-ot="done" class="${OT==='done'?'on':''}">Delivered <i>${dn}</i></button></div><div id="olist" class="olist">${ordListHtml()}</div>`}
+const isDone=o=>o.status==='accepted'&&stat(o)===4,OTABS=[['new','New order'],['packed','Packed'],['shipped','Shipped'],['out','Out for delivery'],['done','Delivered'],['cancel','Cancelled']],OEMPTY={new:'No new orders right now.',packed:'No packed orders.',shipped:'No shipped orders.',out:'No orders out for delivery.',done:'No delivered orders yet.',cancel:'No cancelled orders.'},tabOf=o=>o.status==='rejected'?'cancel':o.status==='accepted'?['new','packed','shipped','out','done'][stat(o)]||'new':'new',ordList=()=>OR.filter(o=>tabOf(o)===OT);
+const ordCard=o=>{const a=o.address||{};return `<div class="ocard"><div class="oh"><div><b>Order #${e(o.id)}</b><br><small class="mut">${dtt(o.created_at)} · ${e(o.payment)}</small></div>${o.status==='accepted'&&o.solo?`<label class="stsel">Delivery status<select data-ss="${e(o.id)}">${SL.map((s,k)=>`<option value="${k}"${stat(o)===k?' selected':''}${k<stat(o)?' disabled':''}>${s}</option>`).join('')}<option value="-1"${stat(o)===4?' disabled':''}>Cancelled</option></select></label>`:`<span class="stt ${o.status==='accepted'?'approved':o.status==='rejected'?'rejected':'pending'}">${oState(o)}</span>`}</div>${o.status==='accepted'&&!o.solo?'<p class="mut" style="margin:0 0 8px">This order also has other items, so Peedya updates its delivery status.</p>':''}${(o.lines||[]).map(l=>`<div class="ln"><span class="lw"><img class="lp" src="${e(img(l.i||(MP.find(p=>+p.id===+l.id)||{}).image||'',120))}" alt=""><span><b>${e(l.n)}</b> × ${l.q}${varTxt(l)?`<br><small class="mut">${varTxt(l)}</small>`:''}</span></span><b>${fmt(l.p*l.q)}</b></div>`).join('')}<div class="ln"><b>Your items total</b><b>${fmt(o.amount)}</b></div>${costMissing(o)?'<div class="ln"><span class="mut">Your profit</span><span class="mut">Add purchase price to see</span></div>':'<div class="ln"><span style="color:#1d7a46">Your profit</span><b style="color:'+(orderProfit(o)<0?'#c62f45':'#1d7a46')+'">'+(orderProfit(o)<0?'−':'')+fmt(Math.abs(orderProfit(o)))+'</b></div>'}<div class="shipto"><div class="st">Ship to</div><div class="sr"><span>Name</span><b>${e(o.customer||a.name||'-')}</b></div><div class="sr"><span>Mobile</span><b>+91 ${e(o.mobile||a.m1||'')}</b></div><div class="sr"><span>Address</span><b>${e(a.a1||'-')}${a.a2?', '+e(a.a2):''}</b></div>${a.l?`<div class="sr"><span>Landmark</span><b>${e(a.l)}</b></div>`:''}<div class="sr"><span>City</span><b>${e(a.c||'-')}</b></div><div class="sr"><span>State</span><b>${e(a.s||'-')}</b></div><div class="sr"><span>PIN code</span><b>${e(a.p||'-')}</b></div></div></div>`};
+const ordListHtml=()=>{const l=ordList();return l.length?l.map(ordCard).join(''):`<div class="card"><p class="mut">${OEMPTY[OT]||'No orders.'}</p></div>`};
+function ord(){const cnt={};OR.forEach(o=>{const k=tabOf(o);cnt[k]=(cnt[k]||0)+1});return `<div class="otabs">${OTABS.map(t=>`<button type="button" data-ot="${t[0]}" class="${OT===t[0]?'on':''}">${t[1]} <i>${cnt[t[0]]||0}</i></button>`).join('')}</div><div id="olist" class="olist">${ordListHtml()}</div>`}
 function pay(){const ok=OR.filter(o=>o.status==='accepted'),del=ok.filter(o=>stat(o)===4),prog=ok.filter(o=>stat(o)<4),wait=OR.filter(o=>o.status==='pending'),sum=l=>l.reduce((a,o)=>a+ +o.amount,0),b=S.bank||{};
 return `<div class="note">These amounts are the value of <b>your products</b> in each order (before any Peedya fee). Payouts are settled by the Peedya team to the details saved below.</div>
 <div class="g4"><div class="card st"><b>${fmt(sum(del))}</b><span>Delivered (${del.length})</span></div><div class="card st"><b>${fmt(sum(prog))}</b><span>On the way (${prog.length})</span></div><div class="card st"><b>${fmt(sum(wait))}</b><span>Awaiting confirmation (${wait.length})</span></div><div class="card st"><b style="color:#8a6100">${fmt(pendCash())}</b><span>Pending cash</span></div><div class="card st"><b style="color:#1d7a46">${fmt(gotCash())}</b><span>Received cash</span></div></div>
 ${newPay().length?'<div class="note" style="background:#f1faf4;border-color:#bfe3cc;color:#1d5c37"><b>New payment:</b> '+newPay().map(x=>fmt(x.amount)+' on '+dt(x.paid_at)).join(', ')+' <button class="btn" style="margin-left:10px" data-a="ack">Got it</button></div>':''}
 <div class="row"><div class="card"><h3 style="margin-bottom:14px">Payout details</h3><p>UPI: <b>${e(S.upi||'—')}</b></p><p style="margin-top:6px">Bank: <b>${b.a?e(b.h)+' · ••••'+e(String(b.a).slice(-4))+' · '+e(b.i):'—'}</b></p><p style="margin-top:14px"><button class="btn l" data-v="set">Change in Settings</button></p></div>
 <div class="card"><h3 style="margin-bottom:14px">Received payments</h3>${payRows(PY)||'<p class="mut">No payments received yet.</p>'}</div>
-<div class="card"><h3 style="margin-bottom:14px">Order payments</h3>${OR.filter(o=>o.status!=='rejected').slice(0,30).map(o=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee"><span>#${e(o.id)}<br><small class="mut">${dt(o.created_at)} · ${oState(o)}</small></span><b>${fmt(o.amount)}</b></div>`).join('')||'<p class="mut">No payments yet.</p>'}</div></div>`}
+<div class="card"><h3 style="margin-bottom:14px">Order payments</h3>${OR.filter(o=>o.status!=='rejected').slice(0,30).map(o=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee"><span>#${e(o.id)}<br><small class="mut">${dtt(o.created_at)} · ${oState(o)}</small></span><b>${fmt(o.amount)}</b></div>`).join('')||'<p class="mut">No payments yet.</p>'}</div></div>`}
 
 /* settings */
 function set(){return `<div class="card" style="max-width:820px">${sellerFields('s',S,true)}<div class="err" id="se"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-a="sset">Save changes</button><button class="btn l" data-a="lout">Log out</button></div></div>`}
@@ -205,6 +206,86 @@ if(t==='none'){box.innerHTML='<p class="hint">No size options. Customers will no
 const pre=PRE[t],all=[...pre,...f.sizes.filter(x=>!pre.includes(x))];
 box.innerHTML=`<div class="hint" style="margin-top:8px">Tap to select the sizes you sell:</div><div class="chips">${all.map(x=>`<button type="button" class="sz${f.sizes.includes(x)?' on':''}" data-a="sz" data-s="${e(x)}">${e(x)}</button>`).join('')}</div><div class="addr"><label>Add another size (${t==='letters'?'letters only, like FREE or 4XL':'numbers only, like 13 or 7.5'})<input id="szn" maxlength="6" autocapitalize="characters"></label><button class="btn l" type="button" data-a="szadd">+ Add size</button></div>`}
 function drawCl(){const c=$('#clc');if(c)c.innerHTML=FM.colors.map((x,i)=>`<span class="cc"><i style="background:${e(x.h)}"></i>${e(x.n)}<button type="button" data-a="clrm" data-i="${i}" aria-label="Remove ${e(x.n)}">×</button></span>`).join('')||'<span class="hint">No colours added. Add each colour you sell, customers will pick one.</span>'}
+
+/* ---------- Pages: brand page details (profile photo, cover photo, brand name, seller name, description) ---------- */
+let PG=null;
+const pgInit=()=>{PG={bn:S.business_name||'',on:S.owner_name||'',ab:S.about||'',pp:S.profile_photo||'',cp:S.cover_photo||''}};
+const pgRead=()=>{if(!PG)return;const g=id=>$('#'+id);if(g('pgbn'))PG.bn=g('pgbn').value;if(g('pgon'))PG.on=g('pgon').value;if(g('pgab'))PG.ab=g('pgab').value};
+const pgStTxt=()=>S.page_on?'ON · Customers can see your brand in the store\'s Pages section':'OFF · Your brand is hidden from customers';
+const bgi=u=>u?`background-image:url('${e(u)}')`:'';
+function pg(){if(!PG)pgInit();const ini=e((PG.bn.trim()[0]||'B').toUpperCase());
+return `<div class="card pgc"><div class="pgsw"><div><b>Show my page on the store</b><span id="pgst">${pgStTxt()}</span></div><label class="swt"><input type="checkbox" id="pgswi"${S.page_on?' checked':''}><i></i></label></div><div class="cov" style="${bgi(PG.cp)}">${PG.cp?'':'<div class="covh"><b>Cover photo</b><span>Wide photo, 1600 × 500 looks best</span></div>'}<div class="covb"><button class="btn l" data-a="pgcf">${PG.cp?'Change cover':'Add cover'}</button>${PG.cp?'<button class="btn l" data-a="pgcx">Remove</button>':''}</div></div>
+<div class="pgh"><div class="av" style="${bgi(PG.pp)}">${PG.pp?'':ini}<button class="avb" data-a="pgpf" aria-label="Change profile photo"><svg viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 015.5 7h2l1.4-2h6.2l1.4 2h2A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+<div class="pgt"><b id="pgtn">${e(PG.bn.trim()||'Your brand name')}</b><span>by ${e(PG.on.trim()||'Seller name')}</span>${PG.pp?'<button type="button" class="lnk" data-a="pgpx">Remove profile photo</button>':''}</div></div>
+<div class="pgf"><div class="row"><label>Brand name <span class="req">*</span><input id="pgbn" maxlength="60" value="${e(PG.bn)}" placeholder="e.g. Aisha Fashions"></label><label>Seller name <span class="req">*</span><input id="pgon" maxlength="60" value="${e(PG.on)}" placeholder="Your full name"></label></div>
+<label>Description<textarea id="pgab" rows="5" maxlength="500" placeholder="Tell customers about your brand: what you sell, what makes it special">${e(PG.ab)}</textarea><span class="mut" id="pgc2">${PG.ab.length}/500</span></label>
+${bnSec()}
+${scSec()}
+<input type="file" id="pgcfi" accept="image/*" hidden><input type="file" id="pgpfi" accept="image/*" hidden>
+<div class="err" id="pge"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-a="pgsv">Save page</button></div></div></div>`}
+/* ---------- Pages > Add category: the seller's own categories + the products inside them ---------- */
+const scThumb=p=>`<img src="${e(p.image||'')}" alt="">`;
+function scSec(){return `<h3 class="sec">Add category</h3><p class="mut" style="margin:-4px 0 12px">Make your own categories for your brand page (for example "New arrivals" or "Under ₹499") and choose which of your products go in each one. They are separate from the store's main categories.</p>
+${SCERR?'<div class="note">Categories are not set up yet. Run <b>supabase/seller-categories.sql</b> once in the Supabase SQL Editor, then reload.</div>':SC.map(c=>{const ps=c.product_ids.map(id=>MP.find(p=>p.id===id)).filter(Boolean);return `<div class="scr"><div class="scs">${ps.slice(0,4).map(scThumb).join('')||'<span class="mut">No products</span>'}</div><div class="scn"><b>${e(c.name)}</b><span>${ps.length} product${ps.length==1?'':'s'}</span></div><div class="ac"><button type="button" data-a="scedit" data-id="${c.id}">Edit</button><button type="button" class="dl" data-a="scdel" data-id="${c.id}">Delete</button></div></div>`}).join('')}
+${SCERR?'':'<button type="button" class="btn l" data-a="scadd">+ Add category</button>'}`}
+function scForm(id){const x=id==null?null:SC.find(c=>c.id===id),sel=new Set(x?x.product_ids:[]);
+$('#mc').innerHTML=`<h2>${x?'Edit category':'Add category'}</h2><input type="hidden" id="scid" value="${x?x.id:''}"><label>Category name<input id="scn" maxlength="40" value="${e(x?x.name:'')}" placeholder="e.g. New arrivals"></label>
+<label>Choose products from your uploads</label>${MP.length?`<div class="fl"><input id="scq" type="search" placeholder="Search your products"><button type="button" class="btn l" data-a="scall">Select all</button></div>
+<div class="scl" id="scl">${MP.map(p=>`<label class="scp"><input type="checkbox" class="scck" value="${p.id}"${sel.has(p.id)?' checked':''}><img class="th" src="${e(p.image||'')}" alt=""><span><b>${e(p.name)}</b><small class="mut">${fmt(p.price)} · ${e(p.category||'')}${p.status==='approved'?'':' · '+(p.status==='pending'?'Waiting for approval':'Rejected')}</small></span></label>`).join('')}</div>`:'<div class="note">You have not uploaded any products yet. Add products in My Products first.</div>'}
+<div class="mut" id="scct" style="margin:8px 0 0">${sel.size} selected</div><div class="err" id="sce"></div>
+<div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn l" data-a="sccl">Cancel</button><button type="button" class="btn" data-a="scsv">Save category</button></div>`;
+$('#md').classList.add('open');const cnt=()=>{$('#scct').textContent=$$('.scck:checked').length+' selected'};
+if($('#scl'))$('#scl').onchange=cnt;if($('#scq'))$('#scq').oninput=ev=>{const q=ev.target.value.trim().toLowerCase();$$('.scp').forEach(l=>l.hidden=!!q&&!l.textContent.toLowerCase().includes(q))};
+$('#scn').focus()}
+async function saveSc(b){const er=$('#sce'),id=$('#scid').value,name=$('#scn').value.trim();er.textContent='';if(name.length<2)return er.textContent='Enter a category name.';
+if(SC.some(c=>c.name.toLowerCase()===name.toLowerCase()&&String(c.id)!==id))return er.textContent='You already have a category called "'+name+'".';
+const ids=$$('.scck:checked').map(x=>+x.value);b.disabled=true;let r;
+if(id)r=await sb.from('seller_categories').update({name,product_ids:ids}).eq('id',+id).eq('seller_id',U.id);
+else r=await sb.from('seller_categories').insert({seller_id:U.id,name,product_ids:ids,sort:Math.max(0,...SC.map(c=>c.sort||0))+1});
+b.disabled=false;if(r.error)return er.textContent=r.error.message+(/seller_categories/.test(r.error.message)?' (run supabase/seller-categories.sql once)':'');
+pgRead();closeForm();await loadAll();toast('Category saved');go('pg',true)}
+
+/* ---------- Pages > Banners: pictures on the brand page that open one of the seller's categories or products ---------- */
+const bnLbl=b=>b.link_type==='category'?'Opens category: '+e(b.link_value):b.link_type==='product'?'Opens product: '+e((MP.find(p=>String(p.id)===String(b.link_value))||{}).name||'(deleted)'):'No link (just a picture)';
+function bnSec(){return `<h3 class="sec">Banners</h3><p class="mut" style="margin:-4px 0 12px">Add banner pictures to your brand page. Each banner can open one of your categories or one of your products when a customer taps it. Up to 10 banners.</p>
+${SBNERR?'<div class="note">Banners are not set up yet. Run <b>supabase/seller-banners.sql</b> once in the Supabase SQL Editor, then reload.</div>':SBN.map(b=>`<div class="scr"><div class="bnth" style="${bgi(b.image)}"></div><div class="scn"><b>${bnLbl(b)}</b><span>Banner ${SBN.indexOf(b)+1}</span></div><div class="ac"><button type="button" data-a="bnedit" data-id="${b.id}">Edit</button><button type="button" class="dl" data-a="bndel" data-id="${b.id}">Delete</button></div></div>`).join('')}
+${SBNERR?'':SBN.length>=10?'<p class="mut">You have reached the limit of 10 banners.</p>':'<button type="button" class="btn l" data-a="bnadd">+ Add banner</button>'}`}
+let BNI='';
+function bnTargets(t,sel){if(t==='category')return SC.length?SC.map(c=>`<option value="${e(c.name)}"${c.name===sel?' selected':''}>${e(c.name)}</option>`).join(''):'<option value="">Create a category first</option>';if(t==='product')return MP.length?MP.map(p=>`<option value="${p.id}"${String(p.id)===String(sel)?' selected':''}>${e(p.name)}</option>`).join(''):'<option value="">Upload a product first</option>';return''}
+function bnForm(id){const x=id==null?null:SBN.find(b=>b.id===id);BNI=x?x.image:'';
+$('#mc').innerHTML=`<h2>${x?'Edit banner':'Add banner'}</h2><input type="hidden" id="bnid" value="${x?x.id:''}"><label>Banner picture <span class="req">*</span></label><div class="bnpv" id="bnpv" style="${bgi(BNI)}">${BNI?'':'<span>16:9 picture, 1400 × 790 looks best</span>'}</div><div style="margin:8px 0 14px"><button type="button" class="btn l" data-a="bnimg">${BNI?'Change picture':'Choose picture'}</button><input type="file" id="bnf" accept="image/*" hidden></div>
+<label>When a customer taps it<select id="bnt"><option value="none"${x&&x.link_type!=='none'?'':' selected'}>Nothing (just a picture)</option><option value="category"${x&&x.link_type==='category'?' selected':''}>Open one of my categories</option><option value="product"${x&&x.link_type==='product'?' selected':''}>Open one of my products</option></select></label>
+<label id="bnvl" ${x&&x.link_type!=='none'?'':'hidden'}>Choose<select id="bnv">${x?bnTargets(x.link_type,x.link_value):''}</select></label>
+<div class="err" id="bne"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn l" data-a="bncl">Cancel</button><button type="button" class="btn" data-a="bnsv">Save banner</button></div>`;
+$('#md').classList.add('open');
+$('#bnt').onchange=ev=>{const t=ev.target.value;$('#bnvl').hidden=t==='none';$('#bnv').innerHTML=bnTargets(t,'')};
+$('#bnf').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const er=$('#bne');er.style.color='#6b6b6b';er.textContent='Uploading…';try{BNI=await upImgAR(f,16/9,1400);er.textContent='';er.style.color='';$('#bnpv').style.backgroundImage=`url('${BNI}')`;$('#bnpv').innerHTML=''}catch(x){er.style.color='';er.textContent='Upload failed: '+(x.message||x)}}}
+async function saveBn(b){const er=$('#bne'),id=$('#bnid').value,t=$('#bnt').value,v=t==='none'?'':$('#bnv').value;er.style.color='';er.textContent='';
+if(!BNI)return er.textContent='Choose a banner picture.';if(t!=='none'&&!v)return er.textContent=t==='category'?'Choose one of your categories.':'Choose one of your products.';
+b.disabled=true;let r;const row={image:BNI,link_type:t,link_value:v};
+if(id)r=await sb.from('seller_banners').update(row).eq('id',+id).eq('seller_id',U.id);
+else r=await sb.from('seller_banners').insert({...row,seller_id:U.id,sort:Math.max(0,...SBN.map(x=>x.sort||0))+1});
+b.disabled=false;if(r.error)return er.textContent=r.error.message+(/seller_banners/.test(r.error.message)?' (run supabase/seller-banners.sql once)':'');
+pgRead();closeForm();await loadAll();toast('Banner saved');go('pg',true)}
+
+async function upImgAR(file,ar,mw){const im=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
+let sx=0,sy=0,sw=im.width,sh=im.height;if(sw/sh>ar){const nw=sh*ar;sx=(sw-nw)/2;sw=nw}else{const nh=sw/ar;sy=(sh-nh)/2;sh=nh}
+const k=Math.min(1,mw/sw),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);
+const b=await new Promise(res=>c.toBlob(res,'image/jpeg',.88)),path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+const u=await sb.storage.from('product-images').upload(path,b,{contentType:'image/jpeg'});if(u.error)throw u.error;
+return sb.storage.from('product-images').getPublicUrl(path).data.publicUrl}
+function bindPg(){$('#pgswi').onchange=async ev=>{const on=ev.target.checked,t=ev.target;t.disabled=true;const r=await sb.from('sellers').update({page_on:on}).eq('user_id',U.id).select('*').single();t.disabled=false;if(r.error){t.checked=!on;return toast(r.error.message+(/page_on|column/i.test(r.error.message)?' (run supabase/seller-pages.sql once)':''),1)}S=r.data;$('#pgst').textContent=pgStTxt();toast(on?'Your page is now live in Pages':'Your page is hidden')};
+const up=(id,key,ar,w)=>{$('#'+id).onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const er=$('#pge');er.style.color='#6b6b6b';er.textContent='Uploading photo…';try{pgRead();PG[key]=await upImgAR(f,ar,w);go('pg',true)}catch(x){er.style.color='';er.textContent='Upload failed: '+(x.message||x)}}};
+up('pgcfi','cp',16/5,1600);up('pgpfi','pp',1,480);
+$('#pgab').oninput=ev=>{$('#pgc2').textContent=ev.target.value.length+'/500'};
+$('#pgbn').oninput=ev=>{$('#pgtn').textContent=ev.target.value.trim()||'Your brand name'};
+$('#pgon').oninput=ev=>{$('#pgtn').nextElementSibling.textContent='by '+(ev.target.value.trim()||'Seller name')}}
+async function savePg(b){const er=$('#pge');pgRead();er.style.color='';er.textContent='';const bn=PG.bn.trim(),on=PG.on.trim(),ab=PG.ab.trim();
+if(bn.length<2)return er.textContent='Enter your brand name.';if(on.length<2)return er.textContent='Enter the seller name.';
+b.disabled=true;const r=await sb.from('sellers').update({business_name:bn,owner_name:on,about:ab,profile_photo:PG.pp||null,cover_photo:PG.cp||null}).eq('user_id',U.id).select('*').single();b.disabled=false;
+if(r.error)return er.textContent=r.error.message+(/profile_photo|cover_photo|about|column/i.test(r.error.message)?' (run supabase/seller-pages.sql once in Supabase)':'');
+S=r.data;toast('Page saved');pgInit();go('pg',true)}
+
 async function upImg(file){const im=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
 const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
 const b=await new Promise(res=>c.toBlob(res,'image/jpeg',.85)),path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
@@ -259,7 +340,7 @@ if(rc.error){er.textContent='The product was saved, but the purchase price could
 FM=null;closeForm();toast('Sent to admin for approval');await loadAll();go('prod')}
 
 /* ---------- events ---------- */
-document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset&&t.dataset.ss!==undefined){if(+t.value===-1&&!confirm('Cancel this order?\n\nThe stock goes back and this cannot be undone.')){await loadAll();return go(V,true)}const r=await sb.rpc('seller_set_stage',{oid:t.dataset.ss,st:+t.value});if(r.error){toast(r.error.message,1)}else toast('Delivery status updated');await loadAll();go(V,true)}});
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset&&t.dataset.ss!==undefined){if(+t.value===-1&&!confirm('Cancel this order?\n\nThe stock goes back and this cannot be undone.')){await loadAll();return go(V,true)}const r=await sb.rpc('seller_set_stage',{oid:t.dataset.ss,st:+t.value});if(r.error){toast(r.error.message,1)}else{toast('Delivery status updated');OT=+t.value===-1?'cancel':['new','packed','shipped','out','done'][+t.value]||OT}await loadAll();go(V,true)}});
 document.addEventListener('click',async ev=>{const t=ev.target;
 const ot=t.closest&&t.closest('[data-ot]');if(ot){if(OT!==ot.dataset.ot){OT=ot.dataset.ot;$$('.otabs button').forEach(b=>b.classList.toggle('on',b.dataset.ot===OT));const L=$('#olist');L.classList.add('swap');setTimeout(()=>{L.innerHTML=ordListHtml();L.classList.remove('swap')},140)}return}
 if(t.id==='md')return $('#md').classList.remove('open');
@@ -278,6 +359,10 @@ else if(a==='pedit'&&p){FM=fromRow(p);openForm()}
 else if(a==='ack'){const r=await sb.rpc('seller_ack_payouts');if(r.error)return toast(r.error.message,1);await loadAll();go(V,true)}
 else if(a==='pdel'&&p){if(confirm('Delete “'+p.name+'” permanently?')){const r=await sb.from('products').delete().eq('id',p.id);if(r.error)return toast(r.error.message,1);toast('Product deleted');await loadAll();go('prod')}}
 else if(a==='stk'&&p){const n=prompt('Stock quantity for “'+p.name+'”',p.stock==null?'':p.stock);if(n===null)return;const q=n.trim()===''?NaN:+n;if(!Number.isInteger(q)||q<0||q>100000)return toast('Enter a whole number, 0 or more',1);const r=await sb.from('products').update({stock:q}).eq('id',p.id);if(r.error)return toast(r.error.message,1);toast('Stock updated');await loadAll();go('prod')}
+else if(a==='pgcf')$('#pgcfi').click();else if(a==='pgpf')$('#pgpfi').click();else if(a==='pgcx'){pgRead();PG.cp='';go('pg',true)}else if(a==='pgpx'){pgRead();PG.pp='';go('pg',true)}else if(a==='pgsv')savePg(b);else if(a==='scadd')scForm();else if(a==='scedit')scForm(+b.dataset.id);else if(a==='scsv')saveSc(b);else if(a==='sccl')closeForm();else if(a==='scall'){const cks=$$('.scp:not([hidden]) .scck'),all=cks.every(x=>x.checked);cks.forEach(x=>x.checked=!all);$('#scct').textContent=$$('.scck:checked').length+' selected'}
+else if(a==='bnadd')bnForm();else if(a==='bnedit')bnForm(+b.dataset.id);else if(a==='bnimg')$('#bnf').click();else if(a==='bnsv')saveBn(b);else if(a==='bncl')closeForm();
+else if(a==='bndel'){const x=SBN.find(y=>y.id===+b.dataset.id);if(x&&confirm('Delete this banner?')){pgRead();const r=await sb.from('seller_banners').delete().eq('id',x.id).eq('seller_id',U.id);if(r.error)return toast(r.error.message,1);await loadAll();toast('Banner deleted');go('pg',true)}}
+else if(a==='scdel'){const c=SC.find(x=>x.id===+b.dataset.id);if(c&&confirm('Delete the category "'+c.name+'"? Your products stay as they are.')){pgRead();const r=await sb.from('seller_categories').delete().eq('id',c.id).eq('seller_id',U.id);if(r.error)return toast(r.error.message,1);await loadAll();toast('Category deleted');go('pg',true)}}
 else if(a==='sset')saveSet(b);
 else if(a==='lout')sb.auth.signOut()});
 

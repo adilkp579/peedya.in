@@ -128,3 +128,15 @@ Every customer who logs in with a mobile number gets a virtual card on the profi
 - The card is created by the database (`get_my_card()` in `supabase/schema.sql`, section 22) and belongs to the customer's login, so it is the same on every device.
 - **Log in with card:** on the profile login screen, "Log in with card number instead". It uses the Worker's `/card-login` route. After 5 wrong security codes the card is locked for 1 hour, then 2, 4 ... up to 24 hours (a 3-digit code is easy to guess, so the lock matters). OTP login always still works.
 - A customer can make a new security code with "Change security code".
+
+## Home page layout (app style)
+
+Transparent header (logo scrolls away) → search bar + mic + cart (stay stuck at the top while scrolling) → category icons (For You, Kitchen, Fashion, Home, Accessories) → promo banners → **For You** (top buying products, automatic) → slider → rest of the page.
+Liquid-glass bottom navigation: Home, Pages, Category, Trending, Profile. Pages / Category / Trending are separate pages (same logo + search + mic + cart header as Home, blank below) with their own links (#pages, #category, #trending) (`#tp-pages`, `#tp-category`, `#tp-trending` in index.html, add content inside `.tpi`).
+Voice search needs `microphone=(self)` in `_headers` / `vercel.json` (already set).
+
+Desktop: the bottom bar is hidden and the same 5 links (Home, Pages, Category, Trending, Profile) appear as text in the top header.
+
+Trending page: lists all products — sold in the last 24 hours first, then most viewed, then newest upload. Run `supabase/trending.sql` once in the Supabase SQL Editor to enable the 24-hour sales and view counting (until then it lists newest first).
+
+Category page: mobile = category list (photo + name) on the left, products of the chosen category 2 per row on the right; desktop = categories in a left-to-right scrollable row under the search bar, products 4 per row.

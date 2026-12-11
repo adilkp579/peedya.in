@@ -279,10 +279,11 @@ create policy "hero admin write" on public.hero_slides for all to authenticated 
 alter table public.hero_slides
   add column if not exists link_type  text not null default 'none' check (link_type in ('none','shop','category','tab','product','url')),
   add column if not exists link_value text not null default '';
+alter table public.hero_slides add column if not exists page text not null default '';
 create or replace function public.hero_slides_limit() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (select count(*) from public.hero_slides) >= 10 then raise exception 'Maximum 10 hero slides'; end if;
+  if (select count(*) from public.hero_slides where page = new.page) >= 10 then raise exception 'Maximum 10 slides per page'; end if;
   return new;
 end $$;
 drop trigger if exists hero_slides_limit on public.hero_slides;
@@ -305,10 +306,11 @@ drop policy if exists "promo public read" on public.promo_banners;
 drop policy if exists "promo admin write" on public.promo_banners;
 create policy "promo public read" on public.promo_banners for select to anon, authenticated using (true);
 create policy "promo admin write" on public.promo_banners for all to authenticated using (public.is_admin()) with check (public.is_admin());
+alter table public.promo_banners add column if not exists page text not null default '';
 create or replace function public.promo_banners_limit() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (select count(*) from public.promo_banners) >= 10 then raise exception 'Maximum 10 promo banners'; end if;
+  if (select count(*) from public.promo_banners where page = new.page) >= 10 then raise exception 'Maximum 10 promo banners per page'; end if;
   return new;
 end $$;
 drop trigger if exists promo_banners_limit on public.promo_banners;
@@ -316,6 +318,83 @@ create trigger promo_banners_limit before insert on public.promo_banners for eac
 do $$ begin
   begin alter publication supabase_realtime add table public.promo_banners; exception when others then null; end;
 end $$;
+
+-- 7e) Sub categories under each main category (Admin > Categories > Sub Category)
+create table if not exists public.sub_categories (
+  id bigint generated always as identity primary key,
+  category_id bigint not null references public.categories(id) on delete cascade,
+  name text not null,
+  sort int not null default 0,
+  created_at timestamptz not null default now(),
+  unique (category_id, name)
+);
+alter table public.sub_categories enable row level security;
+drop policy if exists "subcat public read" on public.sub_categories;
+drop policy if exists "subcat admin write" on public.sub_categories;
+create policy "subcat public read" on public.sub_categories for select to anon, authenticated using (true);
+create policy "subcat admin write" on public.sub_categories for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- 7f) Seller brand-page categories (Seller dashboard > Pages > Add category)
+create table if not exists public.seller_categories (
+  id bigint generated always as identity primary key,
+  seller_id uuid not null references public.sellers(user_id) on delete cascade,
+  name text not null check (char_length(btrim(name)) between 2 and 40),
+  product_ids bigint[] not null default '{}',
+  sort int not null default 0,
+  created_at timestamptz not null default now(),
+  unique (seller_id, name)
+);
+alter table public.seller_categories enable row level security;
+drop policy if exists "sellercat public read" on public.seller_categories;
+drop policy if exists "sellercat own write" on public.seller_categories;
+drop policy if exists "sellercat admin all" on public.seller_categories;
+create policy "sellercat public read" on public.seller_categories for select to anon, authenticated using (true);
+create policy "sellercat own write" on public.seller_categories for all to authenticated using (seller_id = auth.uid() and public.is_seller()) with check (seller_id = auth.uid() and public.is_seller());
+create policy "sellercat admin all" on public.seller_categories for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- a seller can only put their own products in a category
+create or replace function public.seller_categories_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if cardinality(new.product_ids) > 500 then raise exception 'Too many products in one category'; end if;
+  if exists (select 1 from unnest(new.product_ids) pid where not exists (select 1 from public.products p where p.id = pid and p.seller_id = new.seller_id)) then
+    raise exception 'You can only add your own products';
+  end if;
+  return new;
+end $$;
+drop trigger if exists seller_categories_guard on public.seller_categories;
+create trigger seller_categories_guard before insert or update on public.seller_categories for each row execute function public.seller_categories_guard();
+
+-- 7g) Seller brand-page banners (Seller dashboard > Pages > Banners)
+create table if not exists public.seller_banners (
+  id bigint generated always as identity primary key,
+  seller_id uuid not null references public.sellers(user_id) on delete cascade,
+  image text not null,
+  link_type text not null default 'none' check (link_type in ('none','category','product')),
+  link_value text not null default '',
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.seller_banners enable row level security;
+drop policy if exists "sellerbn public read" on public.seller_banners;
+drop policy if exists "sellerbn own write" on public.seller_banners;
+drop policy if exists "sellerbn admin all" on public.seller_banners;
+create policy "sellerbn public read" on public.seller_banners for select to anon, authenticated using (true);
+create policy "sellerbn own write" on public.seller_banners for all to authenticated using (seller_id = auth.uid() and public.is_seller()) with check (seller_id = auth.uid() and public.is_seller());
+create policy "sellerbn admin all" on public.seller_banners for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- max 10 banners per seller, and the link must be the seller's own category / product
+create or replace function public.seller_banners_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and (select count(*) from public.seller_banners where seller_id = new.seller_id) >= 10 then raise exception 'Maximum 10 banners'; end if;
+  if new.link_type = 'product' and not exists (select 1 from public.products p where p.id::text = new.link_value and p.seller_id = new.seller_id) then raise exception 'You can only link your own products'; end if;
+  if new.link_type = 'category' and not exists (select 1 from public.seller_categories c where c.name = new.link_value and c.seller_id = new.seller_id) then raise exception 'You can only link your own categories'; end if;
+  if new.link_type = 'none' then new.link_value := ''; end if;
+  return new;
+end $$;
+drop trigger if exists seller_banners_guard on public.seller_banners;
+create trigger seller_banners_guard before insert or update on public.seller_banners for each row execute function public.seller_banners_guard();
 
 -- 8) Make your admin user an admin.
 -- FIRST create the user: Supabase > Authentication > Users > Add user
@@ -350,6 +429,20 @@ alter table public.sellers drop constraint if exists sellers_status_check;
 alter table public.sellers add constraint sellers_status_check check (status in ('pending','active','rejected','suspended'));
 alter table public.sellers alter column status set default 'pending';
 alter table public.sellers add column if not exists review_note text;
+alter table public.sellers add column if not exists profile_photo text;
+alter table public.sellers add column if not exists cover_photo text;
+alter table public.sellers add column if not exists about text not null default '' check (char_length(about) <= 500);
+
+-- ON/OFF switch: when a seller turns their page ON it appears in the store's Pages section as a brand.
+alter table public.sellers add column if not exists page_on boolean not null default false;
+-- only the public brand details of active sellers with their page ON are readable by customers
+create or replace function public.public_brands() returns table (user_id uuid, brand_name text, seller_name text, about text, profile_photo text, cover_photo text)
+language sql stable security definer set search_path = public as $$
+  select s.user_id, s.business_name, s.owner_name, s.about, s.profile_photo, s.cover_photo
+  from public.sellers s where s.status = 'active' and s.page_on order by s.business_name
+$$;
+revoke all on function public.public_brands() from public;
+grant execute on function public.public_brands() to anon, authenticated;
 alter table public.sellers enable row level security;
 
 create or replace function public.is_seller() returns boolean
@@ -1152,3 +1245,36 @@ begin
   end if;
   return new;
 end $$;
+
+-- 28) Trending page (also available as supabase/trending.sql)
+create or replace function public.product_demand_24h() returns table (product_id bigint, units bigint)
+language sql stable security definer set search_path = public as $$
+  select (i->>'id')::bigint as product_id, sum(coalesce((i->>'q')::int,1))::bigint as units
+  from public.orders o, jsonb_array_elements(o.items) i
+  where o.status <> 'rejected' and o.created_at > now() - interval '24 hours' and (i->>'id') ~ '^[0-9]+$'
+  group by 1
+$$;
+revoke all on function public.product_demand_24h() from public;
+grant execute on function public.product_demand_24h() to anon, authenticated;
+
+create table if not exists public.product_views (
+  id bigint generated always as identity primary key,
+  product_id bigint not null,
+  viewed_at timestamptz not null default now()
+);
+create index if not exists product_views_pid_idx on public.product_views (product_id);
+alter table public.product_views enable row level security; -- no policies: only the two functions below can use it
+
+create or replace function public.track_product_view(p_id bigint) returns void
+language sql security definer set search_path = public as $$
+  insert into public.product_views (product_id) select p_id where exists (select 1 from public.products where id = p_id)
+$$;
+revoke all on function public.track_product_view(bigint) from public;
+grant execute on function public.track_product_view(bigint) to anon, authenticated;
+
+create or replace function public.product_views_rank() returns table (product_id bigint, views bigint)
+language sql stable security definer set search_path = public as $$
+  select product_id, count(*)::bigint as views from public.product_views group by 1
+$$;
+revoke all on function public.product_views_rank() from public;
+grant execute on function public.product_views_rank() to anon, authenticated;
