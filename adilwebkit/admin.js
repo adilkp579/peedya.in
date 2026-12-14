@@ -147,7 +147,7 @@ else{if(hsl().length>=10){bt.disabled=false;return er.textContent='Maximum 10 sl
 if(r.error){bt.disabled=false;return er.textContent=pgErr(r.error.message)}
 $('#md').classList.remove('open');toast('Saved · store updated');await loadAll()}
 const pbl=()=>PB.filter(b=>b.pg===BPG.promo),hsl=()=>HS.filter(b=>b.pg===BPG.hero),pgName=k=>(PGS.find(x=>x[0]===k)||PGS[0])[1];
-const pgBar=v=>`<div class="pgn">${PGS.map(([k,l])=>`<span class="chip ${k===BPG[v]?'on':''}" data-a="bpg" data-v="${v}" data-k="${k}">${l}</span>`).join('')}</div>`;
+const pgBar=v=>`<div class="pgn">${PGS.map(([k,l])=>`<span class="chip ${k===BPG[v]?'on':''}" data-a="bpg" data-w="${v}" data-k="${k}">${l}</span>`).join('')}</div>`;
 const pgErr=m=>/page/i.test(m||'')&&/column|schema/i.test(m||'')?m+' (run supabase/category-banners.sql in Supabase once)':m;
 const LT={none:'Nothing (just a picture)',shop:'Shop page (all products)',category:'A category',tab:'An Explore tab',product:'A product',url:'A web link or page'};
 const ltDesc=b=>b.t==='none'?'-':b.t==='shop'?LT.shop:b.t==='product'?'Product: '+e((P.find(p=>String(p.id)===String(b.v))||{}).n||'(deleted)'):(b.t==='category'?'Category: ':b.t==='tab'?'Tab: ':'Link: ')+e(b.v);
@@ -343,7 +343,7 @@ else if(a==='msend'){const ta=$('#mi'),bd=ta.value.trim();if(!bd||!MU)return;b.d
 else if(a==='sdel')run(sb.from('subscribers').delete().eq('id',b.dataset.id),'Subscriber removed');
 else if(a==='scsv'){const u=URL.createObjectURL(new Blob(['mobile,subscribed_at\n'+SUBS.map(s=>s.mobile+','+new Date(s.t).toISOString()).join('\n')],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download='subscribers.csv';l.click();URL.revokeObjectURL(u)}
 else if(a==='pst'){PS=b.dataset.k;go('pos')}
-else if(a==='bpg'){BPG[b.dataset.v]=b.dataset.k;go(V,true)}
+else if(a==='bpg'){BPG[b.dataset.w]=b.dataset.k;go(V,true)}
 else if(a==='prn'){const t=PT[PS],l=plist(t),rs=await Promise.all(l.map((x,i)=>sb.from(t.tbl).update({[t.col]:i+1}).eq('id',x.id)));const er=rs.find(x=>x.error);if(er)return toast(er.error.message,1);toast('Renumbered · store updated');await loadAll()}
 else if(a==='npay')payForm(b.dataset.u);else if(a==='psv')savePay();else if(a==='pdl')delPay(+b.dataset.id);else if(a==='tadd')tabForm();else if(a==='tedit')tabForm(b.dataset.i==='all'?'all':+b.dataset.i);else if(a==='tsv')saveTab();
 else if(a==='tdel'){const t=TB[+b.dataset.i],n=P.filter(p=>p.g===t.n).length;if(n)toast('Move or delete the '+n+' product(s) in "'+t.n+'" first',1);else if(confirm('Delete the tab "'+t.n+'"?'))run(sb.from('explore_tabs').delete().eq('id',t.id),'Tab deleted')}
