@@ -158,13 +158,13 @@ if(t==='tab')return sel(['Explore tab',TB.map(x=>`<option${x.n===v?' selected':'
 if(t==='product')return sel(['Product',P.map(p=>`<option value="${p.id}"${String(p.id)===String(v)?' selected':''}>${e(p.n)}</option>`).join('')]);
 if(t==='url')return`<label>Link<input id="plvv" value="${e(v)}" placeholder="https://… or #about"></label>`;return''}
 function promoForm(i){const n=i==null,s=n?{img:'',t:'shop',v:''}:PB[i];
-$('#mc').innerHTML=`<h2>${n?'Add banner':'Edit banner'} <small class="mut">· ${e(pgName(n?BPG.promo:s.pg))}</small></h2><input type="hidden" id="pid" value="${n?'':i}">${imgField(s.img)}<label>When someone taps it, open<select id="plt">${Object.keys(LT).filter(k=>k!=='none').map(k=>`<option value="${k}"${k===s.t?' selected':''}>${LT[k]}</option>`).join('')}</select></label><div id="plv">${plVal(s.t,s.v)}</div><div class="err" id="fe"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn l" data-a="cl">Cancel</button><button class="btn" data-a="psv">Save banner</button></div>`;
+$('#mc').innerHTML=`<h2>${n?'Add banner':'Edit banner'} <small class="mut">· ${e(pgName(n?BPG.promo:s.pg))}</small></h2><input type="hidden" id="pid" value="${n?'':i}">${imgField(s.img)}<label>When someone taps it, open<select id="plt">${Object.keys(LT).filter(k=>k!=='none').map(k=>`<option value="${k}"${k===s.t?' selected':''}>${LT[k]}</option>`).join('')}</select></label><div id="plv">${plVal(s.t,s.v)}</div><div class="err" id="fe"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn l" data-a="cl">Cancel</button><button class="btn" data-a="prsv">Save banner</button></div>`;
 $('#md').classList.add('open');window._img=s.img;bindImg()}
 async function savePromo(){const er=$('#fe'),id=$('#pid').value,t=$('#plt').value,el=$('#plvv'),v=el?el.value.trim():'';er.style.color='';
 if(!window._img)return er.textContent='Add a photo (URL or upload).';
 if(t!=='shop'&&!v)return er.textContent='Choose where the banner should open.';
 if(t==='url'&&!/^(https?:\/\/|\/|#)/.test(v))return er.textContent='A web link must start with https:// (or / or #).';
-const bt=$('[data-a="psv"]');bt.disabled=true;const row={image:window._img,link_type:t,link_value:v};let r;
+const bt=$('[data-a="prsv"]');bt.disabled=true;const row={image:window._img,link_type:t,link_value:v};let r;
 if(id!=='')r=await sb.from('promo_banners').update(row).eq('id',PB[+id].id);
 else{if(pbl().length>=10){bt.disabled=false;return er.textContent='Maximum 10 banners on this page.'}r=await sb.from('promo_banners').insert({...row,...(BPG.promo?{page:BPG.promo}:{}),sort:Math.max(0,...pbl().map(x=>x.sort||0))+1})}
 if(r.error){bt.disabled=false;return er.textContent=pgErr(r.error.message)}
@@ -349,7 +349,7 @@ else if(a==='npay')payForm(b.dataset.u);else if(a==='psv')savePay();else if(a===
 else if(a==='tdel'){const t=TB[+b.dataset.i],n=P.filter(p=>p.g===t.n).length;if(n)toast('Move or delete the '+n+' product(s) in "'+t.n+'" first',1);else if(confirm('Delete the tab "'+t.n+'"?'))run(sb.from('explore_tabs').delete().eq('id',t.id),'Tab deleted')}
 else if(a==='hadd')heroForm();else if(a==='hedit')heroForm(+b.dataset.i);else if(a==='hsv')saveHero();
 else if(a==='hdel'){const s=HS[+b.dataset.i];if(confirm('Delete this hero slide?'))run(sb.from('hero_slides').delete().eq('id',s.id),'Slide deleted')}
-else if(a==='padd')promoForm();else if(a==='pedit')promoForm(+b.dataset.i);else if(a==='psv')savePromo();
+else if(a==='padd')promoForm();else if(a==='pedit')promoForm(+b.dataset.i);else if(a==='prsv')savePromo();
 else if(a==='pdel'){const s=PB[+b.dataset.i];if(confirm('Delete this banner?'))run(sb.from('promo_banners').delete().eq('id',s.id),'Banner deleted')}
 else if(a==='oacc')run(sb.from('orders').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',b.dataset.oid),'Order accepted · added to Orders');
 else if(a==='orej'){if(confirm('Reject order #'+b.dataset.oid+'?'))run(sb.from('orders').update({status:'rejected'}).eq('id',b.dataset.oid),'Order rejected')}
